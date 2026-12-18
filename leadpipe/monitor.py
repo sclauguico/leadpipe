@@ -16,6 +16,7 @@ from .db import tx
 STALE_WORKER_S = 90
 BACKLOG_S = 300
 REPEAT_S = 3600
+FORGET_WORKER_S = 600
 
 
 def checks(conn) -> dict[str, str]:
@@ -47,6 +48,15 @@ def checks(conn) -> dict[str, str]:
 
 def run_once() -> dict[str, str]:
     with tx() as conn:
+        # A killed worker never deletes its own row, and the restarted process gets a
+        # new id. Alert on it for a while, then drop it quietly: by then it's either
+        # back under a new id or the "no workers" check is firing.
+        gone = conn.execute(
+            "delete from heartbeats where beat_at < now() - make_interval(secs => %s) "
+            "returning worker_id", (FORGET_WORKER_S,)).fetchall()
+        for g in gone:
+            conn.execute("update alerts set resolved_at = now() where key = %s "
+                         "and resolved_at is null", (f"stale:{g['worker_id']}",))
         problems = checks(conn)
         open_ = {r["key"]: r for r in conn.execute(
             "select * from alerts where resolved_at is null").fetchall()}

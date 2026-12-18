@@ -19,3 +19,15 @@ def test_no_workers_and_dead_jobs(db, fakes):
                "values ('acme', 'x', 'k', 'dead')")
     problems = monitor.run_once()
     assert set(problems) == {"no-workers", "jobs-dead"}
+
+
+def test_long_dead_worker_is_forgotten_quietly(db, fakes):
+    db.execute("insert into heartbeats values "
+               "('old', 'h', 1, now(), now() - interval '2 min', null),"
+               " ('live', 'h', 2, now(), now(), null)")
+    monitor.run_once()
+    db.execute("update heartbeats set beat_at = now() - interval '20 min' where worker_id = 'old'")
+    monitor.run_once()
+    texts = [a["text"] for a in fakes.log("alerts")]
+    assert len(texts) == 1 and "old last beat" in texts[0]
+    assert db.execute("select count(*) as n from heartbeats").fetchone()["n"] == 1

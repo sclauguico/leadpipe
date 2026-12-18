@@ -13,11 +13,12 @@ import os
 from fastapi import FastAPI, Header, HTTPException, Request, Response
 from psycopg.types.json import Jsonb
 
-from . import ledger, signing
+from . import ledger, ops, signing
 from .config import settings
 from .db import tx
 
 app = FastAPI(title="leadpipe", docs_url=None, redoc_url=None)
+app.include_router(ops.router)
 ADMIN_TOKEN = os.environ.get("ADMIN_TOKEN", "")
 
 
