@@ -8,6 +8,10 @@ locally; `fakes/` stands in for Resend, Twilio, the CRM and Slack.
 The main goal is that it keeps doing the right thing when a process gets killed
 halfway through a job.
 
+3-minute demo and write-up: https://leadpipe-demo.vercel.app
+
+![architecture](docs/architecture.png)
+
 ```
 form / Stripe / Twilio ──> api (verify signature, record event, enqueue) ──> jobs table
                                                                              │
