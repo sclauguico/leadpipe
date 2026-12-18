@@ -54,6 +54,17 @@ PY = sys.executable
 CLIENTS = ["acme", "birch", "cedar", "dune"]
 
 
+def _daytime_tz() -> str:
+    # pick a fixed-offset zone where it's around noon right now, so the texts aren't
+    # deferred by quiet hours whenever this runs (Etc/GMT signs are inverted)
+    offset = 12 - time.gmtime().tm_hour
+    offset = max(-12, min(14, offset if offset <= 14 else offset - 24))
+    return "Etc/GMT" + (f"{-offset:+d}" if offset else "")
+
+
+DAYTIME_TZ = _daytime_tz()
+
+
 def sh(*args, **kw):
     return subprocess.Popen(args, cwd=ROOT, env=ENV, stdout=kw.pop("out", subprocess.DEVNULL),
                             stderr=subprocess.STDOUT, **kw)
@@ -85,7 +96,7 @@ def reset_db():
 def send_lead(i: int) -> None:
     slug = CLIENTS[i % len(CLIENTS)]
     lead = {"id": f"L{i}", "name": f"Lead {i}", "email": f"lead{i}@example.com",
-            "phone": f"+1555{i:07}", "tz": "Pacific/Kiritimati"}
+            "phone": f"+1555{i:07}", "tz": DAYTIME_TZ}
     body = json.dumps(lead).encode()
     # each lead is delivered 1-3 times, like a form plugin retrying
     for _ in range(random.randint(1, 3)):
@@ -131,13 +142,23 @@ def main():
             sending = pool.map(send_lead, range(args.leads))
             kills = 0
             started = time.time()
+            print(f"sending {args.leads} leads (each 1-3 times) to {args.workers} workers, "
+                  f"providers set to fail sometimes", flush=True)
             while kills < args.kills:
                 time.sleep(random.uniform(0.3, 1.2))
                 victim = random.randrange(len(workers))
+                pid = workers[victim].pid
                 workers[victim].send_signal(signal.SIGKILL)
                 workers[victim].wait()
                 workers[victim] = sh(PY, "-m", "leadpipe.worker", out=log)
                 kills += 1
+                try:
+                    emails = sum(1 for e in httpx.get(f"{FAKES}/_log", timeout=2).json()
+                                 if e["provider"] == "resend")
+                except httpx.HTTPError:
+                    emails = "?"
+                print(f"  {time.time() - started:5.1f}s  kill -9 worker {pid}, restarted"
+                      f"   (emails sent so far: {emails})", flush=True)
             list(sending)
         print(f"sent {args.leads} leads, killed {kills} workers in {time.time() - started:.0f}s")
 

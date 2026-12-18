@@ -146,6 +146,8 @@ setInterval(() => {
   const busy = document.activeElement && ['INPUT', 'SELECT'].includes(document.activeElement.tagName);
   if (box.checked && !busy) location.reload();
 }, 4000);
+const tz = document.getElementById('tz');
+if (tz && !tz.value) tz.value = Intl.DateTimeFormat().resolvedOptions().timeZone;
 const f = document.querySelector('.flash');
 if (f) setTimeout(() => { f.style.opacity = 0; setTimeout(() => f.remove(), 700); }, 4000);
 """
@@ -316,7 +318,7 @@ def page(msg: str = "", client: str = "", tab: str = "jobs"):
 <div class="two"><label>Email<input name="email" type="email" value="dana@example.com"></label>
 <label>Phone<input name="phone" value="+15557654321"></label></div>
 <div class="two"><label>Lead id <input name="lead_id" placeholder="random; reuse one to test a duplicate"></label>
-<label>Timezone<input name="tz" value="America/New_York"></label></div>
+<label>Timezone <input name="tz" id="tz" placeholder="America/New_York"></label></div>
 <div class="btns"><button class="primary">Send lead</button></div></form></div></section>
 
 <section><h2>Simulate an inbound text <small>signed the way Twilio signs it</small></h2>
