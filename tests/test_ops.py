@@ -10,10 +10,12 @@ def test_ops_needs_auth(db):
 
 
 def test_ops_page_renders_and_escapes(db):
-    post_lead("acme", {"id": "<script>", "name": "x", "email": "x@example.com"})
-    r = client.get("/ops", auth=AUTH)
+    evil = "<img src=x onerror=alert(1)>"
+    post_lead("acme", {"id": evil, "name": "x", "email": "x@example.com"})
+    assert "lead.received" in client.get("/ops", auth=AUTH).text
+    r = client.get("/ops?tab=webhooks", auth=AUTH)
     assert r.status_code == 200
-    assert "<script>" not in r.text and "lead.received" in r.text
+    assert evil not in r.text and "&lt;img src=x" in r.text
 
 
 def test_ops_replay_dead_job(db):
