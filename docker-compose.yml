@@ -1,0 +1,63 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: leadpipe
+      POSTGRES_PASSWORD: leadpipe
+      POSTGRES_DB: leadpipe
+    ports:
+      - "127.0.0.1:5434:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U leadpipe"]
+      interval: 2s
+      retries: 20
+
+  fakes:
+    build: .
+    command: uvicorn fakes.providers:app --host 0.0.0.0 --port 8101
+    ports:
+      - "127.0.0.1:8101:8101"
+
+  api:
+    build: .
+    command: sh -c "python -m leadpipe.migrate && exec uvicorn leadpipe.api:app --host 0.0.0.0 --port 8100"
+    env_file: .env.docker
+    ports:
+      - "127.0.0.1:8100:8100"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8100/readyz')"]
+      interval: 10s
+
+  worker:
+    build: .
+    command: sh -c "python -m leadpipe.migrate && exec python -m leadpipe.worker"
+    env_file: .env.docker
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+    stop_grace_period: 30s
+    deploy:
+      replicas: 2
+    healthcheck:
+      # the worker touches this file every lease/3 seconds
+      test: ["CMD-SHELL", "test $$(( $$(date +%s) - $$(stat -c %Y /tmp/leadpipe-worker.beat) )) -lt 60"]
+      interval: 15s
+
+  monitor:
+    build: .
+    command: python -m leadpipe.monitor
+    env_file: .env.docker
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  pgdata:

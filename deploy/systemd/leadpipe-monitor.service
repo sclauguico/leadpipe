@@ -1,0 +1,9 @@
+[Unit]
+Description=leadpipe health checks
+
+[Service]
+Type=oneshot
+User=leadpipe
+WorkingDirectory=/opt/leadpipe
+EnvironmentFile=/etc/leadpipe/env
+ExecStart=/opt/leadpipe/.venv/bin/python -m leadpipe.monitor --once

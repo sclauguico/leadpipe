@@ -1,0 +1,32 @@
+# Run N workers with: systemctl enable --now leadpipe-worker@{1..2}
+[Unit]
+Description=leadpipe worker %i
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=leadpipe
+WorkingDirectory=/opt/leadpipe
+EnvironmentFile=/etc/leadpipe/env
+Environment=HEARTBEAT_FILE=/run/leadpipe/worker-%i.beat
+RuntimeDirectory=leadpipe
+RuntimeDirectoryPreserve=yes
+ExecStartPre=/opt/leadpipe/.venv/bin/python -m leadpipe.migrate
+ExecStart=/opt/leadpipe/.venv/bin/python -m leadpipe.worker
+# SIGTERM lets the current job finish; after 30s systemd sends SIGKILL and the
+# lease expiry picks the job back up.
+KillSignal=SIGTERM
+TimeoutStopSec=30
+Restart=always
+RestartSec=2
+StartLimitIntervalSec=300
+StartLimitBurst=20
+
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,20 @@
+[Unit]
+Description=leadpipe webhook api
+After=network-online.target postgresql.service
+Wants=network-online.target
+
+[Service]
+User=leadpipe
+WorkingDirectory=/opt/leadpipe
+EnvironmentFile=/etc/leadpipe/env
+ExecStartPre=/opt/leadpipe/.venv/bin/python -m leadpipe.migrate
+ExecStart=/opt/leadpipe/.venv/bin/uvicorn leadpipe.api:app --host 127.0.0.1 --port 8100 --proxy-headers
+Restart=always
+RestartSec=2
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
