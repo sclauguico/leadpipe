@@ -1,0 +1,9 @@
+sent 300 leads, killed 25 workers in 21s
+webhooks stored: 300 (from 300 leads, duplicates dropped)
+jobs: {'held': 4, 'queued': 300, 'done': 1200} (queued = tomorrow's follow-up texts)
+jobs that needed more than one attempt: 45
+emails: 300 to 300 leads, max per lead 1
+crm contacts: 300
+texts: 300 to 300 leads, max per lead 1
+texts held for a person: 4 (4 had actually gone out, so an automatic resend would have double-texted)
+OK
